@@ -10,6 +10,8 @@ interface AppContextValue {
   setSearchQuery: (q: string) => void;
   theme: Theme;
   toggleTheme: () => void;
+  sosOpen: boolean;
+  setSosOpen: (open: boolean) => void;
 }
 
 const AppContext = createContext<AppContextValue>({
@@ -19,11 +21,14 @@ const AppContext = createContext<AppContextValue>({
   setSearchQuery: () => {},
   theme: 'light',
   toggleTheme: () => {},
+  sosOpen: false,
+  setSosOpen: () => {},
 });
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [city, setCity] = useState<string>(CITIES[1]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sosOpen, setSosOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(() =>
     localStorage.getItem('medlink-theme') === 'dark' ? 'dark' : 'light'
   );
@@ -36,7 +41,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
   return (
-    <AppContext.Provider value={{ city, setCity, searchQuery, setSearchQuery, theme, toggleTheme }}>
+    <AppContext.Provider
+      value={{ city, setCity, searchQuery, setSearchQuery, theme, toggleTheme, sosOpen, setSosOpen }}
+    >
       {children}
     </AppContext.Provider>
   );

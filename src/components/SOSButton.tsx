@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { PhoneCall, X, Hospital as HospitalIcon, Pill } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useApp } from '@/lib/AppContext';
 import type { Hospital } from '@/lib/types';
 
 export default function SOSButton() {
-  const [open, setOpen] = useState(false);
+  const { sosOpen: open, setSosOpen: setOpen } = useApp();
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
 
   useEffect(() => {
@@ -76,7 +77,7 @@ export default function SOSButton() {
           </div>
         )}
         <button
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpen(!open)}
           className={`flex items-center gap-2 rounded-full px-5 py-3.5 text-sm font-bold text-white shadow-xl transition-all hover:scale-105 active:scale-95 ${
             open ? 'bg-slate-800 shadow-slate-800/30' : 'animate-pulse-sos bg-red-500 shadow-red-500/40'
           }`}

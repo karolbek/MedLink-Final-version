@@ -3,6 +3,7 @@ import { AppProvider } from '@/lib/AppContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import SOSButton from '@/components/SOSButton';
+import VoiceGestureAssistant from '@/components/VoiceGestureAssistant';
 import Home from '@/pages/Home';
 import Pharmacies from '@/pages/Pharmacies';
 import Hospitals from '@/pages/Hospitals';
@@ -26,6 +27,7 @@ export default function App() {
             </Routes>
           </main>
           <Footer />
+          <VoiceGestureAssistant />
           <SOSButton />
         </div>
       </BrowserRouter>
