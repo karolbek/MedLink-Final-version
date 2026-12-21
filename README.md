@@ -2,7 +2,7 @@
 
 O‘zbekistondagi dorixonalar, shifoxonalar va klinikalarni yagona platformada birlashtiruvchi, **o‘zbekcha ovozli yordamchi** va **kamera orqali qo‘l ishoralari bilan boshqaruv** tizimiga ega veb-ilova.
 
-🌐 **Asosiy veb demo:** https://medhub-healthcare-we-ygqb.bolt.host
+🌐 **Asosiy veb demo:** 
 
 ## Imkoniyatlar
 
