@@ -2,7 +2,7 @@
 
 O‘zbekistondagi dorixonalar, shifoxonalar va klinikalarni yagona platformada birlashtiruvchi, **o‘zbekcha ovozli yordamchi** va **kamera orqali qo‘l ishoralari bilan boshqaruv** tizimiga ega veb-ilova.
 
-🌐 **Asosiy veb demo:** 
+🌐 **Asosiy veb demo:** https://med-link-swart.vercel.app
 
 ## Imkoniyatlar
 
@@ -33,18 +33,3 @@ O‘zbekistondagi dorixonalar, shifoxonalar va klinikalarni yagona platformada b
 - `msedge-tts` (o‘zbekcha neural TTS), Gemini API, Groq API (Whisper + Llama 3.3)
 - Leaflet (xarita), Supabase (PostgreSQL; `.env` bo‘lmasa mahalliy seed ma'lumotlari ishlaydi)
 
-## Mahalliy ishga tushirish
-
-```bash
-npm install
-npm run dev
-```
-
-Ixtiyoriy `.env` o‘zgaruvchilari:
-
-```env
-VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-VITE_GEMINI_API_KEY=your_gemini_api_key
-VITE_GROQ_API_KEY=your_groq_api_key
-```
