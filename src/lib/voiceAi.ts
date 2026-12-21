@@ -30,6 +30,9 @@ export interface AssistantAction {
     | 'open_sos'
     | 'toggle_theme'
     | 'stop_speaking'
+    | 'eye_on'
+    | 'eye_off'
+    | 'eye_recenter'
     | 'none';
   target?: string;
 }
@@ -1089,6 +1092,33 @@ export function runLocalSiteAssistant(userText: string): AssistantResponse {
   }
 
   if (
+    q.includes("ko'z") ||
+    q.includes('koz') ||
+    q.includes('nigoh') ||
+    q.includes('eye')
+  ) {
+    if (q.includes("o'chir") || q.includes('ochir') || q.includes('stop') || q.includes("to'xtat")) {
+      return {
+        reply: "Ko'z orqali boshqaruv o'chirildi.",
+        action: { type: 'eye_off' },
+        source: 'local',
+      };
+    }
+    if (q.includes('mosla') || q.includes('markaz') || q.includes('kalibr')) {
+      return {
+        reply: "To'g'riga qarang, ko'z kursori markazga moslanmoqda.",
+        action: { type: 'eye_recenter' },
+        source: 'local',
+      };
+    }
+    return {
+      reply: "Ko'z orqali boshqaruv yoqildi. Qayerga qarasangiz kursor shu yerga yuradi, bir sekund tursangiz ochiladi.",
+      action: { type: 'eye_on' },
+      source: 'local',
+    };
+  }
+
+  if (
     q.includes('103') ||
     q.includes('tez yordam') ||
     q.includes('sos') ||
@@ -1405,7 +1435,7 @@ export async function askMedlinkAssistant(
 }
 
 export const SITE_CONTROL_GUIDE =
-  "Ovozli yordam yoqildi. MedLink saytini ikki usulda boshqarishingiz mumkin. Birinchisi, ovoz orqali: Dorixona, Shifoxona, Xarita, Paratsetamol qancha turadi, Kardiolog top yoki 103 tez yordam deb aytsangiz, sayt o'zi kerakli bo'limni ochadi. Ikkinchisi, kamera orqali qo'l ishoralari bilan: bir barmoq Bosh sahifa, ikki barmoq Dorixonalar, uch barmoq Shifoxonalar, to'rt barmoq Xarita, ochiq kaft mikrofonni yoqish yoki o'chirish, musht esa ovozni to'xtatadi. Endi bemalol savol bering!";
+  "Ovozli yordam yoqildi. MedLink saytini uch usulda boshqarishingiz mumkin. Birinchisi, ovoz orqali: Dorixona, Shifoxona, Xarita, Paratsetamol qancha turadi yoki bir yuz uch tez yordam deng. Ikkinchisi, ko'z orqali: qayerga qarasangiz kursor shu yerga yuradi va bir sekund tursangiz o'zi ochiladi. Uchinchisi, qo'l ishoralari: bir barmoq Bosh sahifa, ikki barmoq Dorixonalar, uch barmoq Shifoxonalar, to'rt barmoq Xarita, musht esa ovozni to'xtatadi. Endi bemalol gapiring!";
 
 export async function getAiSiteControlGuide(
   settings: VoiceAiSettings

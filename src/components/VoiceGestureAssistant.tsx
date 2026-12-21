@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import {
   Camera,
   CameraOff,
+  Crosshair,
+  Eye,
+  EyeOff,
   Hand,
   Mic,
   MicOff,
@@ -13,6 +16,8 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import EyeCursorOverlay from '@/components/EyeCursorOverlay';
+import { useEyeTracking } from '@/hooks/useEyeTracking';
 import { useApp } from '@/lib/AppContext';
 import {
   abortPendingAiRequests,
@@ -114,6 +119,7 @@ export default function VoiceGestureAssistant() {
   const [assistantState, setAssistantState] = useState<AssistantState>('idle');
   const [voiceActive, setVoiceActive] = useState(false);
   const [gestureActive, setGestureActive] = useState(false);
+  const [eyeActive, setEyeActive] = useState(false);
   const [showCameraPreview, setShowCameraPreview] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
   const [showGestureGuide, setShowGestureGuide] = useState(false);
@@ -153,6 +159,7 @@ export default function VoiceGestureAssistant() {
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
 
+  const sharedVideoRef = useRef<HTMLVideoElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const hasPlayedGreetingRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
@@ -160,6 +167,7 @@ export default function VoiceGestureAssistant() {
   const utteranceSeqRef = useRef(0);
   const echoTailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const currentSpokenTextRef = useRef('');
+  const recalibrateEyeRef = useRef<() => void>(() => {});
 
   const transitionState = useCallback((next: AssistantState) => {
     const prev = assistantStateRef.current;
@@ -243,7 +251,10 @@ export default function VoiceGestureAssistant() {
       streamRef.current = nextStream;
       setStream(nextStream);
       setPermissionStatus(status);
-      if (enableGesture) setGestureActive(true);
+      if (enableGesture) {
+        setGestureActive(true);
+        setEyeActive(true);
+      }
       return nextStream;
     };
 
@@ -361,11 +372,27 @@ export default function VoiceGestureAssistant() {
         case 'stop_speaking':
           stopSpeaking();
           break;
+        case 'eye_on':
+          if (!streamRef.current || streamRef.current.getVideoTracks().length === 0) {
+            requestMediaPermissions();
+          }
+          setEyeActive(true);
+          break;
+        case 'eye_off':
+          setEyeActive(false);
+          break;
+        case 'eye_recenter':
+          if (!streamRef.current || streamRef.current.getVideoTracks().length === 0) {
+            requestMediaPermissions();
+          }
+          setEyeActive(true);
+          recalibrateEyeRef.current();
+          break;
         default:
           break;
       }
     },
-    [navigate, setCity, setSosOpen, toggleTheme]
+    [navigate, requestMediaPermissions, setCity, setSosOpen, toggleTheme]
   );
 
   const playGuideAndActivate = useCallback(
@@ -380,6 +407,7 @@ export default function VoiceGestureAssistant() {
         await requestMediaPermissions();
       } else if (streamRef.current.getVideoTracks().length > 0) {
         setGestureActive(true);
+        setEyeActive(true);
       }
 
       if (!mountedRef.current || seq !== utteranceSeqRef.current) return;
@@ -735,12 +763,46 @@ export default function VoiceGestureAssistant() {
     [acceptVoiceHelp, navigate, stopAllOngoingWork, transitionState]
   );
 
-  const { videoRef, ready: gestureReady, loadingModel, modelError, currentGesture } =
+  const {
+    ready: eyeReady,
+    loadingModel: eyeLoading,
+    modelError: eyeModelError,
+    cursor: eyeCursor,
+    recalibrate: recalibrateEye,
+  } = useEyeTracking({
+    enabled: eyeActive,
+    stream,
+    videoRef: sharedVideoRef,
+    onDwellClick: (_el, label) => {
+      setLastGestureBanner(`👁️ ${label} ochildi`);
+      setTimeout(() => {
+        if (mountedRef.current) setLastGestureBanner(null);
+      }, 2200);
+    },
+  });
+  recalibrateEyeRef.current = recalibrateEye;
+
+  const { ready: gestureReady, loadingModel, modelError, currentGesture } =
     useHandGestures({
       enabled: gestureActive,
       stream,
+      videoRef: sharedVideoRef,
       onGestureTrigger,
     });
+
+  // Shared video element stream attachment for both Hand Gestures & Eye Control
+  useEffect(() => {
+    const video = sharedVideoRef.current;
+    if (!video) return;
+    if ((gestureActive || eyeActive) && stream && stream.getVideoTracks().length > 0) {
+      if (video.srcObject !== stream) {
+        video.srcObject = stream;
+      }
+      video.play().catch(() => {});
+    } else {
+      video.srcObject = null;
+    }
+  }, [gestureActive, eyeActive, stream]);
 
   const updateSettings = (patch: Partial<VoiceAiSettings>) => {
     setSettings((prev) => {
@@ -769,18 +831,23 @@ export default function VoiceGestureAssistant() {
   const hasVideo = Boolean(stream && stream.getVideoTracks().length > 0);
 
   return (
-    <div className="fixed bottom-5 left-5 z-[550] flex max-w-[calc(100vw-2.5rem)] flex-col items-start gap-3">
-      {/* Hidden/Visible video element kept mounted whenever gestureActive so recognition runs smoothly */}
+    <>
+      <EyeCursorOverlay active={eyeActive && hasVideo} cursor={eyeCursor} />
+      <div
+        data-eye-ignore="true"
+        className="fixed bottom-5 left-5 z-[550] flex max-w-[calc(100vw-2.5rem)] flex-col items-start gap-3"
+      >
+      {/* Hidden/Visible video element kept mounted whenever gestureActive or eyeActive */}
       <div
         className={`overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 shadow-xl transition-all dark:border-slate-700 ${
-          gestureActive && hasVideo && showCameraPreview
+          (gestureActive || eyeActive) && hasVideo && showCameraPreview
             ? 'h-32 w-44 opacity-100'
             : 'pointer-events-none fixed -left-[9999px] h-24 w-32 opacity-0'
         }`}
       >
         <div className="relative h-full w-full">
           <video
-            ref={videoRef}
+            ref={sharedVideoRef}
             muted
             playsInline
             className="h-full w-full -scale-x-100 object-cover"
@@ -789,11 +856,15 @@ export default function VoiceGestureAssistant() {
             <span>
               {currentGesture
                 ? `${GESTURE_MAP[currentGesture].emoji} ${GESTURE_MAP[currentGesture].label}`
-                : loadingModel
+                : loadingModel || eyeLoading
                   ? 'Model yuklanmoqda...'
-                  : gestureReady
-                    ? 'Qo‘l kutilmoqda'
-                    : modelError ?? 'Kamera'}
+                  : eyeActive && eyeReady
+                    ? eyeCursor.faceDetected
+                      ? '👁️ Ko‘z faol'
+                      : '👁️ Yuz kutilmoqda'
+                    : gestureReady
+                      ? 'Qo‘l kutilmoqda'
+                      : modelError ?? eyeModelError ?? 'Kamera'}
             </span>
             <button
               onClick={() => setShowCameraPreview(false)}
@@ -971,13 +1042,39 @@ export default function VoiceGestureAssistant() {
               )}
             </button>
 
-            <div className="flex items-center gap-1.5">
-              {hasVideo && gestureActive && !showCameraPreview && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {hasVideo && (gestureActive || eyeActive) && !showCameraPreview && (
                 <button
                   onClick={() => setShowCameraPreview(true)}
                   className="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
                 >
                   Kamera
+                </button>
+              )}
+              <button
+                onClick={async () => {
+                  if (!eyeActive && !hasVideo) {
+                    await requestMediaPermissions();
+                  }
+                  setEyeActive((v) => !v);
+                }}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold transition ${
+                  eyeActive && hasVideo
+                    ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+                title="Ko‘z orqali boshqaruv (1 sekundda ochish)"
+              >
+                {eyeActive && hasVideo ? <Eye size={13} /> : <EyeOff size={13} />}
+                Ko‘z
+              </button>
+              {eyeActive && hasVideo && (
+                <button
+                  onClick={recalibrateEye}
+                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1 font-medium text-slate-600 hover:bg-primary-50 hover:text-primary-700 dark:bg-slate-800 dark:text-slate-300"
+                  title="Ko‘z kursorini markazga moslash"
+                >
+                  <Crosshair size={12} />
                 </button>
               )}
               <button
@@ -1244,9 +1341,11 @@ export default function VoiceGestureAssistant() {
             <Mic size={16} />
           )}
           Ovozli yordam
+          {eyeActive && hasVideo && <Eye size={15} className="text-sky-300" />}
           {gestureActive && hasVideo && <Hand size={15} className="text-emerald-300" />}
         </button>
       )}
-    </div>
+      </div>
+    </>
   );
 }

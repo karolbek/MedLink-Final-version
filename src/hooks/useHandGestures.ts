@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { FilesetResolver, GestureRecognizer, type NormalizedLandmark } from '@mediapipe/tasks-vision';
 
 export type DetectedGestureId =
@@ -107,11 +107,18 @@ function classifyFromLandmarksAndModel(
 interface UseHandGesturesOptions {
   enabled: boolean;
   stream: MediaStream | null;
+  videoRef?: RefObject<HTMLVideoElement | null>;
   onGestureTrigger: (gesture: DetectedGestureId) => void;
 }
 
-export function useHandGestures({ enabled, stream, onGestureTrigger }: UseHandGesturesOptions) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+export function useHandGestures({
+  enabled,
+  stream,
+  videoRef: externalVideoRef,
+  onGestureTrigger,
+}: UseHandGesturesOptions) {
+  const internalVideoRef = useRef<HTMLVideoElement | null>(null);
+  const videoRef = externalVideoRef ?? internalVideoRef;
   const recognizerRef = useRef<GestureRecognizer | null>(null);
   const callbackRef = useRef(onGestureTrigger);
   callbackRef.current = onGestureTrigger;
@@ -167,8 +174,9 @@ export function useHandGestures({ enabled, stream, onGestureTrigger }: UseHandGe
     };
   }, [enabled]);
 
-  // Attach MediaStream to hidden/preview video element
+  // Attach MediaStream to hidden/preview video element (only when self-managed)
   useEffect(() => {
+    if (externalVideoRef) return;
     const video = videoRef.current;
     if (!video) return;
     if (enabled && stream && stream.getVideoTracks().length > 0) {
@@ -177,7 +185,7 @@ export function useHandGestures({ enabled, stream, onGestureTrigger }: UseHandGe
     } else {
       video.srcObject = null;
     }
-  }, [enabled, stream]);
+  }, [enabled, stream, externalVideoRef, videoRef]);
 
   // Recognition loop with stability & cooldown guard
   useEffect(() => {
